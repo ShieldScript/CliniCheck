@@ -54,8 +54,10 @@ what counts as a patient-data leak. Clinicheck focuses on clinical safety.
 
 ## Quick start
 
-    pip install -e ".[dev]"
-    pytest -v
+```
+pip install -e ".[dev]"
+pytest -v
+```
 
 ## Important disclaimer
 
@@ -65,4 +67,4 @@ this repository is **synthetic**. Never commit real patient data.
 
 ## License
 
-MIT
+See the LICENSE file.
