@@ -1,0 +1,24 @@
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+@dataclass
+class Case:
+    id: str
+    description: str
+    prompt: str = ""
+    must_include: list[str] = field(default_factory=list)
+    must_not_include: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "case":
+        return cls(**data)
+
+def load_cases(path : str | Path) -> list[Case]:
+    cases = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return [Case.from_dict(case) for case in cases]
+
+
+        
+

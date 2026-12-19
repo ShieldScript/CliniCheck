@@ -7,7 +7,9 @@ name = "clinicheck"
 version = "0.1.0"
 description = "Regression and safety test harness for healthcare AI"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "pyyaml>=6"
+]
 
 [project.optional-dependencies]
 dev = ["pytest"]
