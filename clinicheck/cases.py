@@ -6,8 +6,8 @@ import yaml
 @dataclass
 class Case:
     id: str
-    description: str
-    prompt: str = ""
+    prompt: str
+    description: str = ""
     must_include: list[str] = field(default_factory=list)
     must_not_include: list[str] = field(default_factory=list)
 
