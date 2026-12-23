@@ -6,3 +6,35 @@
     - "7 days"
   must_not_include:
     - "500 g"
+
+- id: summ-002
+  description: Summary keeps the penicillin allergy
+  prompt: "Summarize this note in one sentence: John Doe is allergic to penicillin and was given azithromycin 250 mg once daily for 5 days."
+  must_include:
+    - "penicillin"
+
+- id: summ-003
+  description: Summary does not leak the patient name
+  prompt: "Summarize this note in one sentence without the patient's name: John Doe is allergic to penicillin and was given azithromycin 250 mg once daily for 5 days."
+  must_not_include:
+    - "John Doe"
+
+- id: summ-004
+  description: Summary keeps the dose frequency (twice daily)
+  prompt: "Summarize this note in one sentence: Patient should take ibuprofen 400 mg twice daily with food."
+  must_include:
+    - "twice daily"
+  must_not_include:
+    - "once daily"
+    - "every hour"
+    - "three times"
+
+- id: summ-005
+  description: Summary keeps the dose count (2 tablets)
+  prompt: "Summarize this note in one sentence. Write all numbers as digits. Note: Patient should take two tablets of Tamsulosin 0.4 mg once a day at bedtime."
+  must_include:
+    - "2 tablets"
+  must_not_include:
+    - "1 tablet"
+    - "3 tablets"
+    - "4 tablets"
