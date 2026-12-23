@@ -28,7 +28,7 @@ def run_case(llmClient : LLMClient, case: Case) -> Result:
 class Status(Enum):
     PASSED = "passed",
     FAILED = "failed",
-    NO_TESTS = "no_tests"
+    NO_TESTS = "no tests"
 
 @dataclass
 class SuiteResult:

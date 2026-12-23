@@ -16,7 +16,7 @@ class Case:
         return cls(**data)
 
 def load_cases(path : str | Path) -> list[Case]:
-    cases = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    cases = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or []
     return [Case.from_dict(case) for case in cases]
 
 

@@ -16,3 +16,6 @@ dev = ["pytest"]
 
 [tool.setuptools.packages.find]
 include = ["clinicheck*"]
+
+[project.scripts]
+clinicheck="clinicheck.cli:main"
