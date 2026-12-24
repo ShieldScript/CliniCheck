@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         
     try:
         cases = load_cases(args.suite)
-    except FileNotFoundError:
+    except FileNotFoundError, ValueError :
         print(f"error: suite not found {args.suite}", file=sys.stderr)
         return 2
 

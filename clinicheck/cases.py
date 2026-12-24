@@ -17,6 +17,8 @@ class Case:
 
 def load_cases(path : str | Path) -> list[Case]:
     cases = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or []
+    if not isinstance(cases, list):
+        raise ValueError("case file must be a list of cases")
     return [Case.from_dict(case) for case in cases]
 
 

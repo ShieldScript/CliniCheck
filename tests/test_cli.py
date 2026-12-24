@@ -20,3 +20,9 @@ def test_exit_code_2_when_empty_cases(tmp_path, capsys):
     assert main([str(suite), "--mock-answer", "test"]) == 2
     assert "no tests" in capsys.readouterr().out
 
+def test_exit_code_2_when_case_file_format_is_not_list(tmp_path, capsys):
+    suite = tmp_path / "invalid.yaml"
+    suite.write_text("id: 001\nprompt: test")
+    assert main([str(suite)]) == 2
+    assert "not found" in capsys.readouterr().err
+
