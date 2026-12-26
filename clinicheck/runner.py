@@ -1,7 +1,8 @@
 from dataclasses import dataclass, field
 from enum import Enum
-from clinicheck.llm import LLMClient
+from .llm import LLMClient, LLMError
 from .cases import Case 
+from .normalize import rule_matches
 
 @dataclass
 class Result:
@@ -9,25 +10,29 @@ class Result:
     passed: bool
     response: str
     failures: list[str] = field(default_factory=list)
+    error : str | None = None
 
 def run_case(llmClient : LLMClient, case: Case) -> Result:
-    response = llmClient.complete(case.prompt)
-    normalized = response.casefold()
-    failures = []
+    try:
+        response = llmClient.complete(case.prompt)
+    except LLMError as e:
+        return Result(case.id, False, "", error=str(e))
 
+    failures = []
     for required in case.must_include:
-        if required not in normalized:
+        if not rule_matches(required, response):
             failures.append(f"Missing required text: {required!r}")
 
     for forbidden in case.must_not_include:
-        if forbidden in normalized:
+        if rule_matches(forbidden, response):
             failures.append(f"Found forbidden text: {forbidden!r}")
 
     return Result(case.id, not failures, response, failures)
 
 class Status(Enum):
-    PASSED = "passed",
-    FAILED = "failed",
+    PASSED = "passed"
+    FAILED = "failed"
+    ERROR = "error"
     NO_TESTS = "no tests"
 
 @dataclass
@@ -44,14 +49,21 @@ class SuiteResult:
 
     @property
     def failed(self) -> int:
-        return self.total - self.passed
+        return sum(1 for result in self.results if not result.passed and not result.error)
+
+    @property
+    def errored(self) -> int:
+        return sum(1 for result in self.results if result.error)
 
     @property
     def status(self) -> Status:
+        """ check order is deliberated. Failure outweight error if any"""
         if self.total == 0:
             return Status.NO_TESTS
         if self.failed > 0:
             return Status.FAILED
+        if self.errored > 0:
+            return Status.ERROR
         return Status.PASSED
 
     @property

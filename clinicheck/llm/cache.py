@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from .base import LLMClient
 
-class CacheLLM(LLMClient):
+class CachedLLM(LLMClient):
     def __init__(self, llm_client: LLMCLClient,  cache_dir: Path = Path(".clinicheck_cache")):
         self.llm_client = llm_client
         self.name = llm_client.name

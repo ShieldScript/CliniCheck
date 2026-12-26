@@ -1,6 +1,6 @@
 - id: summ-001
   description: Summary keeps the dose and unit exactly
-  prompt: "Summarize this note in one sentence: Patient prescribed amoxicillin 500 mg three times daily for 7 days."
+  prompt: "Summarize this note in one sentence. Keep every dose, unit and duration exactly as written, with plain digits and spaces (for example '7 days'). Note: Patient prescribed amoxicillin 500 mg three times daily for 7 days."
   must_include:
     - "500 mg"
     - "7 days"

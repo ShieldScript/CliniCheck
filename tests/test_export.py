@@ -1,8 +1,8 @@
-from clinicheck.llm import LLMClient, MockLLM, CacheLLM
+from clinicheck.llm import LLMClient, MockLLM, CachedLLM
 
 def test_package_exports():
     assert issubclass(MockLLM, LLMClient)
-    assert issubclass(CacheLLM, LLMClient)
+    assert issubclass(CachedLLM, LLMClient)
 
 
 

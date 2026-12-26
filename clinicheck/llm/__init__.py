@@ -1,5 +1,14 @@
-from .base import LLMClient
+from .base import LLMClient, LLMError
 from .mock import MockLLM
-from .cache import CacheLLM
+from .cache import CachedLLM
+from .openai_compat import OpenAICompatLLM, groq_from_env, openrouter_from_env
 
-__all__ = ["LLMClient", "MockLLM", "CacheLLM"]
+__all__ = [
+    "LLMClient", 
+    "MockLLM", 
+    "CachedLLM", 
+    "OpenAICompatLLM", 
+    "LLMError", 
+    "groq_from_env", 
+    "openrouter_from_env"
+]

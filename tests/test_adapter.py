@@ -1,0 +1,66 @@
+import httpx
+import pytest
+
+from clinicheck.llm import LLMClient, OpenAICompatLLM, LLMError
+
+def make_llm() -> LLMClient:
+    return OpenAICompatLLM("test-model", "https://example.api/v1", "fake-key")
+
+def reply(status, **kwargs) -> httpx.Response:
+    request = httpx.Request("POST", "https://example.api")
+    return httpx.Response(status, request=request, **kwargs)
+
+
+GOOD = {"choices": [{"message": {"content": "ready"}}]}
+
+
+def test_success_returns_text(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: reply(200, json=GOOD))
+    assert make_llm().complete("hi") == "ready"
+
+
+def test_model_shape(monkeypatch):
+    seen = {}
+    
+    def fake_post(url, **kwargs):
+        seen["url"] = url
+        seen.update(kwargs)
+        return reply(200, json=GOOD)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    make_llm().complete("hi")
+    assert seen["url"] == "https://example.api/v1/chat/completions"
+    assert seen["headers"]["Authorization"] == "Bearer fake-key"
+    assert seen["json"]["model"] == "test-model"
+    assert seen["json"]["messages"] == [{"role": "user", "content": "hi"}]
+
+
+def test_bad_status_includes_body(monkeypatch):
+    monkeypatch.setattr(
+        httpx, "post",
+        lambda url, **kw: reply(401, text='{"error": "invalid api key"}'),
+    )
+    with pytest.raises(LLMError, match="invalid api key"):
+        make_llm().complete("hi")
+
+
+def test_timeout_becomes_llm_error(monkeypatch):
+    def slow(url, **kw):
+        raise httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(httpx, "post", slow)
+    with pytest.raises(LLMError, match="timed out"):
+        make_llm().complete("hi")
+
+
+def test_odd_reply_shape_becomes_llm_error(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: reply(200, json={"oops": 1}))
+    with pytest.raises(LLMError, match="unexpected"):
+        make_llm().complete("hi")
+
+def test_status_code_is_kept_on_the_error(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: reply(429, text="slow down"))
+    with pytest.raises(LLMError) as e:
+        make_llm().complete("hi")
+    assert e.value.status_code == 429
+
