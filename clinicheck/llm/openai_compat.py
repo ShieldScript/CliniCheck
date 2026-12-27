@@ -32,13 +32,17 @@ class OpenAICompatLLM(LLMClient):
             )
             response.raise_for_status()
         except httpx.TimeoutException as e:
-            raise LLMError(f"timed out after {self.timeout}s") from e
+            raise LLMError(f"timed out after {self.timeout}s", retryable = True) from e
         except httpx.HTTPStatusError as e:
             status = e.response.status_code
             body = e.response.text[:1000]
-            raise LLMError(f"{self.base_url} returned {status}: {body}", status_code=status) from e
+            raise LLMError(
+                f"{self.base_url} returned {status}: {body}", 
+                status_code=status,
+                retryable=status == 429 or status >= 500,
+                retry_after= _parse_retry_after(e.response.headers.get("retry-after"))) from e
         except httpx.HTTPError as e:
-            raise LLMError(f"network error: {e}") from e
+            raise LLMError(f"network error: {e}", retryable=True) from e
         
         try:
             content = response.json()["choices"][0]["message"]["content"]
@@ -49,6 +53,12 @@ class OpenAICompatLLM(LLMClient):
             raise LLMError("model return no text")
             
         return content
+
+def _parse_retry_after(value: str | None) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except ValueError:
+        return None
 
 def _from_env(key_var: str, model_var: str, base_url: str, model: str) -> OpenAICompatLLLM:
     api_key = os.environ.get(key_var)

@@ -129,7 +129,7 @@ tests/                 pytest tests (no network, no API keys needed)
 - [x] YAML test cases and runner
 - [x] Command line with exit codes
 - [x] Real LLM adapter (Groq, OpenRouter) with error handling
-- [ ] Retries with backoff for rate limits and server errors
+- [x] Retries with backoff for rate limits and server errors
 - [ ] Metrics: groundedness, consistency, refusal correctness
 - [ ] Rust PHI scanner and dose/unit checker
 - [ ] PyO3 integration

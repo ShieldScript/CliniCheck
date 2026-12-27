@@ -64,3 +64,35 @@ def test_status_code_is_kept_on_the_error(monkeypatch):
         make_llm().complete("hi")
     assert e.value.status_code == 429
 
+def test_429_is_retryable_and_reads_retry_after(monkeypatch):
+    monkeypatch.setattr(
+        httpx, "post",
+        lambda url, **kw: reply(429, text="slow down", headers={"retry-after": "3"}),
+    )
+    with pytest.raises(LLMError) as e:
+        make_llm().complete("hi")
+    assert e.value.retryable == True
+    assert e.value.retry_after == 3.0
+
+
+def test_401_is_not_retryable(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: reply(401, text="no"))
+    with pytest.raises(LLMError) as e:
+        make_llm().complete("hi")
+    assert not e.value.retryable
+
+
+def test_server_error_and_timeout_are_retryable(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: reply(503, text="down"))
+    with pytest.raises(LLMError) as e:
+        make_llm().complete("hi")
+    assert e.value.retryable == True
+
+    def slow(url, **kw):
+        raise httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(httpx, "post", slow)
+    with pytest.raises(LLMError) as e:
+        make_llm().complete("hi")
+    assert e.value.retryable == True
+

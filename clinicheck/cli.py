@@ -3,7 +3,7 @@ import sys
 from dotenv import load_dotenv
 
 from .cases import load_cases
-from .llm import MockLLM, groq_from_env, openrouter_from_env, CachedLLM, LLMClient
+from .llm import MockLLM, groq_from_env, openrouter_from_env, CachedLLM, LLMClient, RetryingLLM
 from .runner import run_suite, Status, SuiteResult
 
 PROVIDERS = {
@@ -60,7 +60,7 @@ def build_parser() -> argparser.ArgumentParser:
 def build_llm(args) -> LLMClient:
     if args.provider == "mock":
         return MockLLM(default=args.mock_answer)
-    llm = PROVIDERS[args.provider]()
+    llm = RetryingLLM(PROVIDERS[args.provider]())
     return llm if args.no_cache else CachedLLM(llm)
 
 
