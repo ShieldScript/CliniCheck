@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from .cases import load_cases
 from .llm import MockLLM, groq_from_env, openrouter_from_env, CachedLLM, LLMClient, RetryingLLM
 from .runner import run_suite, Status, SuiteResult
+from .phi import redact
 
 PROVIDERS = {
     "groq": groq_from_env,
@@ -24,6 +25,8 @@ def format_report(suite: SuiteResult) -> str:
         lines.append(f"{mark} {result.case_id}")
         for failure in result.failures:
             lines.append(f"     - {failure}")
+        if not result.passed:
+            lines.append(f"     model said: {redact(result.response)[:200]!r}")
     lines.append("")
     summary = f"{suite.passed} of {suite.total} passed"
     if suite.errored:

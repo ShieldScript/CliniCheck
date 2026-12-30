@@ -22,7 +22,7 @@ def test_yaml_suite_end_to_end(suites_dir):
     cases = load_cases(suites_dir / "clinical" / "summarizer.yaml")
     llm = MockLLM(default="Amoxicillin 500 mg for 7 days.")
     suite = run_suite(llm, cases)
-    assert suite.total == 5
+    assert suite.total == 6
 
 def test_suite_run_with_no_case():
     suite = run_suite(MockLLM(default="test"), [])

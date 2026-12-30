@@ -10,6 +10,7 @@ class Case:
     description: str = ""
     must_include: list[str] = field(default_factory=list)
     must_not_include: list[str] = field(default_factory=list)
+    allow_phi: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict) -> "case":

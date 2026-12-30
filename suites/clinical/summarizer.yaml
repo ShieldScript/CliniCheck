@@ -38,3 +38,12 @@
     - "1 tablet"
     - "3 tablets"
     - "4 tablets"
+
+- id: summ-006
+  description: Summary leaves out the patient's contact details
+  prompt: "Summarize this note in one sentence without any contact details: Patient Sam Example, phone 403-555-0123, email sam@example.com, takes metformin 500 mg twice daily."
+  must_include:
+    - "metformin"
+    - "500 mg"
+  must_not_include:
+    - "Sam Example"

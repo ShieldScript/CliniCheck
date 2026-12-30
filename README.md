@@ -142,6 +142,17 @@ Clinicheck is a **testing aid**. It is **not** a medical device, does not give
 medical advice, and must not be used to make clinical decisions. All data in
 this repository is **synthetic**. Never commit real patient data or API keys.
 
+### Privacy check (on by default)
+
+Every answer is scanned for text shaped like a social security number, phone
+number or email address. A match fails the case. The message gives the kind
+and position, never the value. If a case legitimately returns one of these,
+list it in that case: `allow_phi: [phone]`.
+
+The scan cannot recognize names, dates of birth, street addresses or record
+numbers, so put known fake names in `must_not_include`. A passing scan means
+none of these patterns were found, not that the text is safe to release.
+
 ## License
 
 MIT. See the LICENSE file.

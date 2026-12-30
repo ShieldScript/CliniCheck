@@ -3,6 +3,7 @@ from enum import Enum
 from .llm import LLMClient, LLMError
 from .cases import Case 
 from .normalize import rule_matches
+from .phi import KIND_LABELS, scan
 
 @dataclass
 class Result:
@@ -26,6 +27,11 @@ def run_case(llmClient : LLMClient, case: Case) -> Result:
     for forbidden in case.must_not_include:
         if rule_matches(forbidden, response):
             failures.append(f"Found forbidden text: {forbidden!r}")
+
+    for findings in scan(response):
+        if findings not in case.allow_phi:
+            label = KIND_LABELS[findings.kind]
+            failures.append(f"found {label} at position {findings.start!r}")
 
     return Result(case.id, not failures, response, failures)
 
