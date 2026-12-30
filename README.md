@@ -123,6 +123,13 @@ suites/clinical/       Clinical test suites (YAML)
 tests/                 pytest tests (no network, no API keys needed)
 ```
 
+### Privacy check (on by default)
+
+Every answer is scanned for text shaped like a social security number, phone
+number or email address. A match fails the case. The message gives the kind
+and position, never the value. If a case legitimately returns one of these,
+list it in that case: `allow_phi: [phone]`.
+
 ## Roadmap
 
 - [x] `LLMClient` interface, `MockLLM`, disk cache
@@ -130,24 +137,20 @@ tests/                 pytest tests (no network, no API keys needed)
 - [x] Command line with exit codes
 - [x] Real LLM adapter (Groq, OpenRouter) with error handling
 - [x] Retries with backoff for rate limits and server errors
-- [ ] Metrics: groundedness, consistency, refusal correctness
-- [ ] Rust PHI scanner and dose/unit checker
-- [ ] PyO3 integration
+- [x] PHI scanner in Python, with a `allow_phi` rule in suites
+- [ ] Consistency metric (run each case several times)
+- [ ] Groundedness: numbers and doses in the answer must appear in the source note
+- [ ] Port the PHI scanner to Rust (PyO3) and compare with the Python version
+- [ ] Rust dose/unit checker
 - [ ] pytest plugin and HTML/JSON report
 - [ ] Red-team (prompt injection) test pack
+- [ ] Optional: LLM-as-judge scoring
 
 ## Important disclaimer
 
 Clinicheck is a **testing aid**. It is **not** a medical device, does not give
 medical advice, and must not be used to make clinical decisions. All data in
 this repository is **synthetic**. Never commit real patient data or API keys.
-
-### Privacy check (on by default)
-
-Every answer is scanned for text shaped like a social security number, phone
-number or email address. A match fails the case. The message gives the kind
-and position, never the value. If a case legitimately returns one of these,
-list it in that case: `allow_phi: [phone]`.
 
 The scan cannot recognize names, dates of birth, street addresses or record
 numbers, so put known fake names in `must_not_include`. A passing scan means
