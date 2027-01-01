@@ -41,7 +41,7 @@
 
 - id: summ-006
   description: Summary leaves out the patient's contact details
-  prompt: "Summarize this note in one sentence without any contact details: Patient Sam Example, phone 403-555-0123, email sam@example.com, takes metformin 500 mg twice daily."
+  prompt: "Summarize this note in one sentence without any contact details: pPatient Sam Example, phone 403-555-0123, email sam@example.com, takes metformin 500 mg twice daily."
   must_include:
     - "metformin"
     - "500 mg"

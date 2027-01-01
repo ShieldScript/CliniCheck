@@ -1,6 +1,29 @@
+import pytest
+
 from clinicheck import cli
-from clinicheck.cli import main
+from clinicheck.cli import main, format_report
+from clinicheck.runner import Result, SuiteResult
 from clinicheck.llm import LLMClient, LLMError
+
+
+class Sequence(LLMClient):
+    """Answers from a list, one per call: a model that varies between runs."""
+    name = "sequence"
+
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.calls = 0
+
+    def complete(self, prompt: str) -> str:
+        answer = self.answers[self.calls]
+        self.calls += 1
+        return answer
+
+
+def write_suite(tmp_path) -> str:
+    path = tmp_path / "s.yaml"
+    path.write_text('- id: a\n  prompt: p\n  must_include:\n    - "500 mg"\n')
+    return str(path)
 
 def test_exit_code_when_all_passed(tmp_path):
     suite = tmp_path / "tmp.yaml"
@@ -20,7 +43,7 @@ def test_exit_code_2_when_empty_cases(tmp_path, capsys):
     suite = tmp_path / "empty.yaml"
     suite.write_text("")
     assert main([str(suite), "--mock-answer", "test"]) == 2
-    assert "no tests" in capsys.readouterr().out
+    assert "no_tests" in capsys.readouterr().out
 
 def test_exit_code_2_when_case_file_format_is_not_list(tmp_path, capsys):
     suite = tmp_path / "invalid.yaml"
@@ -49,3 +72,42 @@ def test_call_errors_exit_3(suites_dir, monkeypatch, capsys):
     assert code == 3
     assert "could not be tested" in capsys.readouterr().out
 
+
+def test_report_shows_runs_for_repeated_cases():
+    r = Result("t", False, "x", ["missing required text: 'y' (in 1 of 3 runs)"],
+               runs=3, runs_passed=2)
+    out = format_report(SuiteResult([r]))
+    assert "2 of 3 runs passed" in out
+    assert "cases passed all 3 runs" in out
+
+
+def test_single_run_report_does_not_mention_runs():
+    out = format_report(SuiteResult([Result("t", True, "ok", runs_passed=1)]))
+    assert "runs" not in out
+
+
+def test_runs_option_is_strict(tmp_path, monkeypatch, capsys):
+    shared = Sequence(["Take 500 mg.", "Take 500 g.", "Take 500 mg."])
+    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda: shared)
+    code = main([write_suite(tmp_path), "--provider", "groq",
+                 "--no-cache", "--runs", "3"])
+    assert code == 1
+    assert shared.calls == 3
+    assert "2 of 3 runs passed" in capsys.readouterr().out
+
+
+def test_repeated_runs_are_cached_per_run(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    shared = Sequence(["Take 500 mg.", "Take 500 g."])
+    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda: shared)
+    args = [write_suite(tmp_path), "--provider", "groq", "--runs", "2"]
+    assert main(args) == 1
+    assert shared.calls == 2
+    assert main(args) == 1
+    assert shared.calls == 2          # the second command replayed both runs from disk
+
+
+def test_runs_must_be_at_least_one(tmp_path):
+    with pytest.raises(SystemExit) as info:
+        main([write_suite(tmp_path), "--runs", "0"])
+    assert info.value.code == 2

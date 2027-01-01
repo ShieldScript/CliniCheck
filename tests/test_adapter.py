@@ -1,5 +1,6 @@
 import httpx
 import pytest
+import json
 
 from clinicheck.llm import LLMClient, OpenAICompatLLM, LLMError
 
@@ -96,3 +97,19 @@ def test_server_error_and_timeout_are_retryable(monkeypatch):
         make_llm().complete("hi")
     assert e.value.retryable == True
 
+def test_request_body_is_valid_json_with_text_content(monkeypatch):
+    seen = {}
+
+    def fake_post(url, **kw):
+        seen.update(kw)
+        return reply(200, json=GOOD)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    make_llm().complete("hi")
+    body = json.loads(json.dumps(seen["json"]))
+    assert body["messages"][0]["content"] == "hi"
+
+
+def test_non_text_prompt_is_a_programming_error():
+    with pytest.raises(TypeError, match="prompt must be text"):
+        make_llm().complete(str)

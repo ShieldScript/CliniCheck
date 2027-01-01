@@ -1,8 +1,9 @@
 import pytest
 
 from clinicheck.llm import MockLLM, LLMClient, LLMError
-from clinicheck.runner import run_case, Status, run_suite
+from clinicheck.runner import Result, combine_runs, run_case, Status, run_suite, run_suite_repeated
 from clinicheck.cases import Case
+
 
 CASE = Case(
     id="test-case",
@@ -72,4 +73,93 @@ def test_lookalike_space_through_run_case():
     case = Case(id="t", prompt="p", must_include=["500 mg"])
     llm = MockLLM({"p": "amoxicillin 500\u202fmg daily"})
     assert run_case(llm, case).passed
+
+
+def make_result(passed=True, failures=None, error=None, response="ok"):
+    return Result("t", passed, response, failures or [], error)
+
+
+def test_run_case_records_one_run():
+    good = run_case(MockLLM({CASE.prompt: "Take 500 mg for 7 days."}), CASE)
+    bad = run_case(MockLLM({CASE.prompt: "Take 500 g."}), CASE)
+    assert (good.runs, good.runs_passed) == (1, 1)
+    assert (bad.runs, bad.runs_passed) == (1, 0)
+
+
+def test_all_runs_passing_means_pass():
+    combined = combine_runs([make_result(), make_result(), make_result()])
+    assert combined.passed
+    assert (combined.runs, combined.runs_passed) == (3, 3)
+    assert combined.failures == []
+
+
+def test_one_bad_run_fails_the_case_strictly():
+    bad = make_result(passed=False, failures=["missing required text: 'x'"],
+                      response="bad answer")
+    combined = combine_runs([make_result(), bad, make_result()])
+    assert not combined.passed
+    assert combined.runs_passed == 2
+    assert combined.failures == ["missing required text: 'x' (in 1 of 3 runs)"]
+    assert combined.response == "bad answer"
+
+
+def test_same_failure_in_every_run_is_reported_once_with_a_count():
+    def bad():
+        return make_result(passed=False, failures=["missing required text: 'x'"])
+
+    combined = combine_runs([bad(), bad(), bad()])
+    assert combined.failures == ["missing required text: 'x' (in 3 of 3 runs)"]
+
+
+def test_single_run_keeps_messages_unchanged():
+    only = make_result(passed=False, failures=["missing required text: 'x'"])
+    combined = combine_runs([only])
+    assert combined.failures == ["missing required text: 'x'"]
+    assert combined.runs == 1
+
+
+def test_errored_run_without_failures_is_an_error():
+    err = make_result(passed=False, error="boom", response="")
+    combined = combine_runs([make_result(), err])
+    assert not combined.passed
+    assert "1 of 2 runs could not be tested" in combined.error
+    assert combined.failures == []
+
+
+def test_failure_outranks_error_when_combining():
+    bad = make_result(passed=False, failures=["f"])
+    err = make_result(passed=False, error="boom", response="")
+    combined = combine_runs([err, bad])
+    assert combined.error is None
+    assert combined.failures == ["f (in 1 of 2 runs)"]
+
+
+def test_combining_needs_at_least_one_run():
+    with pytest.raises(ValueError):
+        combine_runs([])
+
+
+def test_repeated_suite_is_strict_per_case():
+    steady = Case(id="steady", prompt="p", must_include=["500 mg"])
+    flaky = Case(id="flaky", prompt="q", must_include=["500 mg"])
+    llms = [
+        MockLLM({"p": "500 mg", "q": "500 mg"}),
+        MockLLM({"p": "500 mg", "q": "500 g"}),
+        MockLLM({"p": "500 mg", "q": "500 mg"}),
+    ]
+    suite = run_suite_repeated(llms, [steady, flaky])
+    by_id = {r.case_id: r for r in suite.results}
+    assert suite.total == 2
+    assert by_id["steady"].passed and by_id["steady"].runs_passed == 3
+    assert not by_id["flaky"].passed and by_id["flaky"].runs_passed == 2
+    assert suite.status is Status.FAILED
+
+
+def test_repeated_suite_needs_at_least_one_model():
+    with pytest.raises(ValueError):
+        run_suite_repeated([], [CASE])
+
+
+def test_repeated_suite_with_no_cases_is_no_tests():
+    assert run_suite_repeated([MockLLM()], []).status is Status.NO_TESTS
 

@@ -5,10 +5,10 @@ from pathlib import Path
 from .base import LLMClient
 
 class CachedLLM(LLMClient):
-    def __init__(self, llm_client: LLMCLClient,  cache_dir: Path = Path(".clinicheck_cache")):
+    def __init__(self, llm_client: LLMCLClient,  cache_dir: str | Path = Path(".clinicheck_cache")):
         self.llm_client = llm_client
         self.name = llm_client.name
-        self.cache_dir = cache_dir
+        self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
     def _get_cache_file_path(self, prompt: str) -> Path:

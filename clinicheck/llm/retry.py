@@ -25,7 +25,7 @@ class RetryingLLM(LLMClient):
     def complete(self, prompt: str) -> str:
         for attempt in range(1, self.max_attempts+1):
             try:
-                return self.llm.complete(str)
+                return self.llm.complete(prompt)
             except LLMError as e:
                 if not e.retryable or attempt == self.max_attempts:
                     raise
