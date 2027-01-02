@@ -31,3 +31,17 @@ def test_error_body_is_included_in_message(monkeypatch):
     with pytest.raises(LLMError, match="invalid api key"):
         llm.complete("hi")
 
+def test_temperature_is_part_of_the_cache_name(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fake-key")
+    monkeypatch.setenv("GROQ_MODEL", "m")
+    cold = groq_from_env(temperature=0.0)
+    warm = groq_from_env(temperature=1.0)
+    assert cold.name != warm.name
+    assert cold.temperature == 0.0 and warm.temperature == 1.0
+
+
+def test_default_temperature_is_zero(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fake-key")
+    monkeypatch.setenv("GROQ_MODEL", "m")
+    assert groq_from_env().temperature == 0.0
+

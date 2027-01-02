@@ -5,9 +5,9 @@ from pathlib import Path
 from .base import LLMClient
 
 class CachedLLM(LLMClient):
-    def __init__(self, llm_client: LLMCLClient,  cache_dir: str | Path = Path(".clinicheck_cache")):
-        self.llm_client = llm_client
-        self.name = llm_client.name
+    def __init__(self, llm: LLMCLClient,  cache_dir: str | Path = Path(".clinicheck_cache")):
+        self.llm = llm
+        self.name = llm.name
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -21,7 +21,7 @@ class CachedLLM(LLMClient):
         if cache_file_path.exists():
                 return json.loads(cache_file_path.read_text(encoding="utf-8"))["response"]
 
-        response = self.llm_client.complete(prompt)
+        response = self.llm.complete(prompt)
         cache_file_path.write_text(json.dumps({"response": response}), encoding="utf-8")
 
         return response

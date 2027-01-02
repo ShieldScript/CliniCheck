@@ -113,3 +113,21 @@ def test_request_body_is_valid_json_with_text_content(monkeypatch):
 def test_non_text_prompt_is_a_programming_error():
     with pytest.raises(TypeError, match="prompt must be text"):
         make_llm().complete(str)
+
+
+def test_temperature_is_sent_in_the_request(monkeypatch):
+    seen = {}
+
+    def fake_post(url, **kw):
+        seen.update(kw)
+        return reply(200, json=GOOD)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    OpenAICompatLLM("m", "https://example.test/v1", "k", temperature=0.7).complete("hi")
+    assert seen["json"]["temperature"] == 0.7
+
+
+def test_whole_number_temperature_gets_the_same_name_as_float():
+    a = OpenAICompatLLM("m", "https://example.test/v1", "k", temperature=0)
+    b = OpenAICompatLLM("m", "https://example.test/v1", "k", temperature=0.0)
+    assert a.name == b.name

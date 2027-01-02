@@ -30,3 +30,17 @@ def test_suite_run_with_no_case():
     assert suite.passed == 0
     assert suite.failed == 0
     assert suite.all_passed is False
+
+
+def test_frequency_case_accepts_a_reworded_answer(suites_dir):
+    cases = load_cases(suites_dir / "clinical" / "summarizer.yaml")
+    case = next(c for c in cases if c.id == "summ-004")
+    llm = MockLLM({case.prompt: "Ibuprofen 400 mg twice a day with food."})
+    assert run_suite(llm, [case]).all_passed
+
+
+def test_frequency_case_still_rejects_the_wrong_frequency(suites_dir):
+    cases = load_cases(suites_dir / "clinical" / "summarizer.yaml")
+    case = next(c for c in cases if c.id == "summ-004")
+    llm = MockLLM({case.prompt: "Ibuprofen 400 mg once daily with food."})
+    assert not run_suite(llm, [case]).all_passed

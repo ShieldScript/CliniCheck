@@ -98,6 +98,19 @@ The exit code is what makes a CI pipeline pass or fail.
 Keep each case to **one risk**, so a failure tells you what went wrong.
 Use synthetic notes only.
 
+### Accepting several wordings
+
+A `must_include` item can list alternatives. It passes if **any one** matches:
+
+```yaml
+must_include:
+  - "400 mg"
+  - any_of: ["twice daily", "twice a day", "two times a day"]
+```
+
+Do not put a number in an alternative that the case's `source` does not
+contain: the groundedness check would flag it.
+
 ### How rules match
 
 - A rule matches if its text appears in the answer, ignoring capitals and
@@ -109,6 +122,15 @@ Use synthetic notes only.
 - Because matching is literal, a correct answer in different words (such as
   `seven days`) will not match `7 days`. Ask for the format you want in the
   prompt, for example "write numbers as digits".
+
+
+### Progress output
+
+While a suite runs, Clinicheck prints one line per case to **stderr**
+(for example `run 2/3  [4/6] summ-004 PASS`), and a line whenever it waits to
+retry a rate-limited request. The report itself goes to stdout. Progress shows
+case ids and PASS/FAIL/ERROR only, never model answers. Use `--quiet` to turn it off.
+
 
 ## Project layout
 
@@ -142,6 +164,11 @@ Each run is cached separately (`.clinicheck_cache/`, `.clinicheck_cache/run-2/`
 and so on), so repeating the same command replays the saved answers and uses
 no API quota. Use `--no-cache` or delete the cache folders to get fresh
 answers. Remember that `--runs N` multiplies the number of requests by N.
+
+At the default `--temperature 0` a model usually repeats itself, so several
+runs may be one answer checked several times. Use a higher value, for example
+`--runs 5 --temperature 1`, to see how the suite behaves across varied
+wording. Answers at different temperatures are cached separately.
 
 
 ### Groundedness (optional, per case)

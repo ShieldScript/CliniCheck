@@ -22,9 +22,9 @@ class OpenAICompatLLM(LLMClient):
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
-        self.temperature = temperature
+        self.temperature = float(temperature)
         self.timeout = timeout
-        self.name = f"{self.base_url}|{model}|temp={temperature}"
+        self.name = f"{self.base_url}|{self.model}|temp={self.temperature}"
 
     def complete(self, prompt: str) -> str:
         if not isinstance(prompt, str):
@@ -66,20 +66,23 @@ class OpenAICompatLLM(LLMClient):
 
 
 def _from_env(key_var: str, model_var: str, base_url: str,
-              model: str | None) -> OpenAICompatLLM:
+              model: str | None, temperature: float) -> OpenAICompatLLM:
     api_key = os.environ.get(key_var)
     if not api_key:
         raise RuntimeError(f"{key_var} is not set (add it as a Codespaces secret)")
     model = model or os.environ.get(model_var)
     if not model:
         raise RuntimeError(f"Set {model_var} to a model id from the provider's list")
-    return OpenAICompatLLM(model, base_url, api_key)
+    return OpenAICompatLLM(model, base_url, api_key, temperature=temperature)
 
 
-def groq_from_env(model: str | None = None) -> OpenAICompatLLM:
-    return _from_env("GROQ_API_KEY", "GROQ_MODEL", GROQ_BASE_URL, model)
+def groq_from_env(model: str | None = None,
+                  temperature: float = 0.0) -> OpenAICompatLLM:
+    return _from_env("GROQ_API_KEY", "GROQ_MODEL", GROQ_BASE_URL,
+                     model, temperature)
 
 
-def openrouter_from_env(model: str | None = None) -> OpenAICompatLLM:
+def openrouter_from_env(model: str | None = None,
+                        temperature: float = 0.0) -> OpenAICompatLLM:
     return _from_env("OPENROUTER_API_KEY", "OPENROUTER_MODEL",
-                     OPENROUTER_BASE_URL, model)
+                     OPENROUTER_BASE_URL, model, temperature)

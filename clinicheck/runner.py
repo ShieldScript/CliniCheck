@@ -33,9 +33,13 @@ def run_case(llm: LLMClient, case: Case) -> Result:
         return Result(case.id, False, "", error=str(exc))
 
     failures = []
-
     for required in case.must_include:
-        if not rule_matches(required, response):
+        if isinstance(required, dict):
+            options = required["any_of"]
+            if not any(rule_matches(option, response) for option in options):
+                listed = ", ".join(repr(option) for option in options)
+                failures.append(f"missing required text (any of): {listed}")
+        elif not rule_matches(required, response):
             failures.append(f"missing required text: {required!r}")
 
     for forbidden in case.must_not_include:
@@ -89,9 +93,41 @@ class SuiteResult:
     def all_passed(self) -> bool:
         return self.status is Status.PASSED
 
+def run_suite(llm: LLMClient, cases: list[Case], on_case=None) -> SuiteResult:
+    """Run every case once. `on_case(index, total, result)` is called after each."""
+    results = []
+    for index, case in enumerate(cases, start=1):
+        result = run_case(llm, case)
+        results.append(result)
+        if on_case is not None:
+            on_case(index, len(cases), result)
+    return SuiteResult(results)
 
-def run_suite(llm: LLMClient, cases: list[Case]) -> SuiteResult:
-    return SuiteResult([run_case(llm, case) for case in cases])
+
+def _progress_for(run_number: int, total_runs: int, on_progress):
+    if on_progress is None:
+        return None
+
+    def callback(index, total, result):
+        on_progress(run_number, total_runs, index, total, result)
+
+    return callback
+
+
+def run_suite_repeated(llms: list[LLMClient], cases: list[Case],
+                       on_progress=None) -> SuiteResult:
+    """Run the whole suite once per model object, then combine per case.
+    `on_progress(run, runs, index, total, result)` is called after each case."""
+    if not llms:
+        raise ValueError("need at least one model object (one per run)")
+    runs = [
+        run_suite(llm, cases, _progress_for(number, len(llms), on_progress))
+        for number, llm in enumerate(llms, start=1)
+    ]
+    return SuiteResult([
+        combine_runs([run.results[i] for run in runs])
+        for i in range(len(cases))
+    ])
 
 
 def combine_runs(results: list[Result]) -> Result:
@@ -118,14 +154,3 @@ def combine_runs(results: list[Result]) -> Result:
     shown = next((r for r in results if r.failures), results[0])
     return Result(results[0].case_id, runs_passed == runs, shown.response,
                   failures, error, runs=runs, runs_passed=runs_passed)
-
-
-def run_suite_repeated(llms: list[LLMClient], cases: list[Case]) -> SuiteResult:
-    """Run the whole suite once per model object, then combine per case."""
-    if not llms:
-        raise ValueError("need at least one model object (one per run)")
-    runs = [run_suite(llm, cases) for llm in llms]
-    return SuiteResult([
-        combine_runs([run.results[i] for run in runs])
-        for i in range(len(cases))
-    ])

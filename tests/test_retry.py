@@ -79,3 +79,17 @@ def test_delay_never_exceeds_max_delay():
 def test_max_attempts_must_be_positive():
     with pytest.raises(ValueError):
         RetryingLLM(FlakyLLM([]), max_attempts=0)
+
+def test_wrapper_keeps_the_inner_model_name():
+    assert RetryingLLM(FlakyLLM([])).name == "flaky"
+
+
+def test_on_retry_is_told_about_each_wait():
+    inner = FlakyLLM([busy(), busy()])
+    events = []
+    llm = RetryingLLM(
+        inner, sleep=lambda seconds: None,
+        on_retry=lambda attempt, delay, exc: events.append((attempt, exc.status_code)),
+    )
+    llm.complete("hi")
+    assert events == [(1, 429), (2, 429)]

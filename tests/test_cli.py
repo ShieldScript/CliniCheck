@@ -3,7 +3,7 @@ import pytest
 from clinicheck import cli
 from clinicheck.cli import main, format_report
 from clinicheck.runner import Result, SuiteResult
-from clinicheck.llm import LLMClient, LLMError
+from clinicheck.llm import LLMClient, LLMError, MockLLM
 
 
 class Sequence(LLMClient):
@@ -66,7 +66,7 @@ def test_call_errors_exit_3(suites_dir, monkeypatch, capsys):
         def complete(self, prompt: str) -> str:
             raise LLMError("boom")
 
-    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda: BrokenLLM())
+    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda **kw: BrokenLLM())
     code = main([str(suites_dir / "clinical" / "summarizer.yaml"),
                  "--provider", "groq", "--no-cache"])
     assert code == 3
@@ -88,7 +88,7 @@ def test_single_run_report_does_not_mention_runs():
 
 def test_runs_option_is_strict(tmp_path, monkeypatch, capsys):
     shared = Sequence(["Take 500 mg.", "Take 500 g.", "Take 500 mg."])
-    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda: shared)
+    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda **kw: shared)
     code = main([write_suite(tmp_path), "--provider", "groq",
                  "--no-cache", "--runs", "3"])
     assert code == 1
@@ -99,7 +99,7 @@ def test_runs_option_is_strict(tmp_path, monkeypatch, capsys):
 def test_repeated_runs_are_cached_per_run(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     shared = Sequence(["Take 500 mg.", "Take 500 g."])
-    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda: shared)
+    monkeypatch.setitem(cli.PROVIDERS, "groq", lambda **kw: shared)
     args = [write_suite(tmp_path), "--provider", "groq", "--runs", "2"]
     assert main(args) == 1
     assert shared.calls == 2
@@ -117,3 +117,105 @@ def test_bad_case_in_suite_exits_2(tmp_path, capsys):
     path.write_text('- id: a\n  prompt: "Summarize: {source}"\n')
     assert main([str(path)]) == 2
     assert "source" in capsys.readouterr().err
+
+
+def test_temperature_option_reaches_the_provider(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_factory(**kw):
+        seen.update(kw)
+        return MockLLM(default="Take 500 mg.")
+
+    monkeypatch.setitem(cli.PROVIDERS, "groq", fake_factory)
+    main([write_suite(tmp_path), "--provider", "groq", "--no-cache",
+          "--temperature", "0.7"])
+    assert seen == {"temperature": 0.7}
+
+
+def test_default_temperature_is_zero_at_the_command_line(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_factory(**kw):
+        seen.update(kw)
+        return MockLLM(default="Take 500 mg.")
+
+    monkeypatch.setitem(cli.PROVIDERS, "groq", fake_factory)
+    main([write_suite(tmp_path), "--provider", "groq", "--no-cache"])
+    assert seen == {"temperature": 0.0}
+
+
+@pytest.mark.parametrize("bad", ["5", "-1", "nan", "hot"])
+def test_bad_temperature_is_rejected(tmp_path, bad):
+    with pytest.raises(SystemExit) as info:
+        main([write_suite(tmp_path), "--temperature", bad])
+    assert info.value.code == 2
+
+
+class WarmLLM(LLMClient):
+    def __init__(self, temperature):
+        self.temperature = temperature
+        self.name = f"fake|temp={float(temperature)}"
+        self.calls = 0
+
+    def complete(self, prompt: str) -> str:
+        self.calls += 1
+        return f"answer at {self.temperature}"
+
+
+def test_temperatures_are_cached_separately(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    made = []
+
+    def factory(temperature):
+        llm = WarmLLM(temperature)
+        made.append(llm)
+        return llm
+
+    monkeypatch.setitem(cli.PROVIDERS, "groq", factory)
+    suite = write_suite(tmp_path)
+    codes = [
+        main([suite, "--provider", "groq", "--temperature", "1.0"]),
+        main([suite, "--provider", "groq"]),
+        main([suite, "--provider", "groq"]),
+    ]
+    print("exit codes:", codes)
+    print("names and calls:", [(m.name, m.calls) for m in made])
+    print("cache files:", sorted(p.name for p in (tmp_path / ".clinicheck_cache").iterdir()))
+    assert sum(m.calls for m in made) == 2
+
+
+
+def test_malformed_any_of_exits_2(tmp_path, capsys):
+    path = tmp_path / "s.yaml"
+    path.write_text("- id: a\n  prompt: p\n  must_include:\n    - any_of: []\n")
+    assert main([str(path)]) == 2
+    assert "must_include" in capsys.readouterr().err
+
+
+def test_progress_goes_to_stderr_and_report_to_stdout(tmp_path, capsys):
+    main([write_suite(tmp_path), "--mock-answer", "Take 500 mg."])
+    out, err = capsys.readouterr()
+    assert "[1/1] a PASS" in err
+    assert "[1/1]" not in out
+
+
+def test_quiet_silences_progress(tmp_path, capsys):
+    main([write_suite(tmp_path), "--mock-answer", "Take 500 mg.", "--quiet"])
+    assert capsys.readouterr().err == ""
+
+
+def test_progress_shows_run_numbers(tmp_path, capsys):
+    main([write_suite(tmp_path), "--mock-answer", "Take 500 mg.", "--runs", "2"])
+    assert "run 2/2" in capsys.readouterr().err
+
+
+def test_progress_never_contains_the_answer(tmp_path, capsys):
+    main([write_suite(tmp_path), "--mock-answer", "Call 403-555-0123"])
+    assert "403-555-0123" not in capsys.readouterr().err
+
+
+def test_retry_notice_has_the_status_but_not_the_error_body(capsys):
+    cli.show_retry(1, 4.0, LLMError("secret body text", status_code=429))
+    err = capsys.readouterr().err
+    assert "429" in err
+    assert "secret body text" not in err

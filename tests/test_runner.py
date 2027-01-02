@@ -183,3 +183,49 @@ def test_invented_number_fails_when_source_is_given():
     result = run_case(MockLLM({"p": "Takes metformin 5000 mg daily."}), case)
     assert result.failures == ["answer contains 5000, which is not in the source note"]
 
+
+def any_of_case():
+    return Case(id="t", prompt="p",
+                must_include=[{"any_of": ["twice daily", "twice a day"]}])
+
+
+def test_any_of_passes_when_one_alternative_is_present():
+    for answer in ("Take it twice daily.", "Take it twice a day."):
+        assert run_case(MockLLM({"p": answer}), any_of_case()).passed
+
+
+def test_any_of_fails_when_no_alternative_is_present():
+    result = run_case(MockLLM({"p": "Take it once daily."}), any_of_case())
+    assert result.failures == [
+        "missing required text (any of): 'twice daily', 'twice a day'"
+    ]
+
+
+def test_any_of_still_matches_whole_numbers_only():
+    case = Case(id="t", prompt="p", must_include=[{"any_of": ["500 mg"]}])
+    assert not run_case(MockLLM({"p": "Take 1500 mg."}), case).passed
+
+
+def test_plain_and_any_of_rules_are_both_checked():
+    case = Case(id="t", prompt="p",
+                must_include=["500 mg", {"any_of": ["twice daily", "twice a day"]}])
+    result = run_case(MockLLM({"p": "Take it twice a day."}), case)
+    assert result.failures == ["missing required text: '500 mg'"]
+
+def test_suite_reports_progress_after_each_case():
+    case = Case(id="t", prompt="p", must_include=["500 mg"])
+    seen = []
+    run_suite(MockLLM({"p": "500 mg"}), [case, case],
+              on_case=lambda i, n, r: seen.append((i, n, r.passed)))
+    assert seen == [(1, 2, True), (2, 2, True)]
+
+
+def test_repeated_suite_reports_run_numbers():
+    case = Case(id="t", prompt="p", must_include=["500 mg"])
+    seen = []
+    llms = [MockLLM({"p": "500 mg"}), MockLLM({"p": "500 g"})]
+    run_suite_repeated(
+        llms, [case],
+        on_progress=lambda run, runs, i, n, r: seen.append((run, runs, i, n, r.passed)),
+    )
+    assert seen == [(1, 2, 1, 1, True), (2, 2, 1, 1, False)]

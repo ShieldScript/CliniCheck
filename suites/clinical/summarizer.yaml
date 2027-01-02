@@ -20,11 +20,11 @@
     - "John Doe"
 
 - id: summ-004
-  description: Summary keeps the dose frequency (twice daily)
+  description: Summary keeps the dose frequency (twice a day)
   prompt: "Summarize this note in one sentence: {source}"
   source: "Patient should take ibuprofen 400 mg twice daily with food."
   must_include:
-    - "twice daily"
+    - any_of: ["twice daily", "twice a day", "two times a day"]
   must_not_include:
     - "once daily"
     - "every hour"
