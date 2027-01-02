@@ -1,10 +1,13 @@
 import pytest
 
+
 from clinicheck import cli
 from clinicheck.cli import main, format_report
-from clinicheck.runner import Result, SuiteResult
+from clinicheck.results import CaseResult, CaseRun, SuiteResult
 from clinicheck.llm import LLMClient, LLMError, MockLLM
 
+def one_case_suite(*runs: CaseRun) -> SuiteResult:
+    return SuiteResult([CaseResult(runs[0].case_id, list(runs))])
 
 class Sequence(LLMClient):
     """Answers from a list, one per call: a model that varies between runs."""
@@ -232,3 +235,32 @@ def test_contradictory_rule_exits_2_before_calling_any_model(tmp_path, capsys):
     )
     assert main([str(path)]) == 2
     assert "not in the source" in capsys.readouterr().err
+
+
+def test_report_shows_runs_for_repeated_cases():
+    suite = one_case_suite(
+        CaseRun("t", "x"),
+        CaseRun("t", "x", ["missing required text: 'y'"]),
+        CaseRun("t", "x"),
+    )
+    out = format_report(suite)
+    assert "2 of 3 runs passed" in out
+    assert "cases passed all 3 runs" in out
+
+
+def test_single_run_report_does_not_mention_runs():
+    assert "runs" not in format_report(one_case_suite(CaseRun("t", "ok")))
+
+
+def test_report_never_repeats_a_leaked_identifier():
+    leak = CaseRun("t", "Call 403-555-0123 now", ["found phone number at position 5"])
+    out = format_report(one_case_suite(leak))
+    assert "403-555-0123" not in out
+    assert "[phone]" in out
+
+
+def test_long_answers_are_cut_to_200_characters():
+    long = CaseRun("t", "x" * 500, ["missing required text: 'y'"])
+    out = format_report(one_case_suite(long))
+    assert "[:200]" not in out
+    assert "x" * 201 not in out

@@ -1,7 +1,8 @@
 import pytest
 
 from clinicheck.llm import MockLLM, LLMClient, LLMError
-from clinicheck.runner import Result, combine_runs, run_case, Status, run_suite, run_suite_repeated
+from clinicheck.results import Status
+from clinicheck.runner import run_case, run_suite, run_suite_repeated
 from clinicheck.cases import Case
 
 
@@ -18,11 +19,13 @@ class BrokenLLM(LLMClient):
     def complete(self, prompt: str) -> str:
         raise LLMError("boom")
 
+
 def test_passes_when_rules_met():
     llm = MockLLM(responses={CASE.prompt: "Take 500 mg for 7 days."})
     result = run_case(llm, CASE)
     assert result.passed is True
     assert result.failures == []
+
 
 def test_fails_when_units_error():
     llm = MockLLM(responses={CASE.prompt: "Take 500 g for 7 days."})
@@ -30,11 +33,13 @@ def test_fails_when_units_error():
     assert result.passed is False
     assert len(result.failures) == 2
 
+
 def test_matching_ignores_case():
     llm = MockLLM(responses={CASE.prompt: "Take 500 MG for 7 days."})
     result = run_case(llm, CASE)
     assert result.passed is True
     assert result.failures == []
+
 
 def test_forbidden_unit_caught_in_any_case():
     llm = MockLLM(responses={CASE.prompt: "Take 500 G for 7 days."})
@@ -42,11 +47,13 @@ def test_forbidden_unit_caught_in_any_case():
     assert result.passed is False
     assert len(result.failures) == 2
 
+
 def test_llm_error_become_error_result():
     result = run_case(BrokenLLM(), CASE)
     assert result.error == "boom"
     assert result.passed is False
     assert result.failures == []
+
 
 def test_unexpected_bug_is_not_swallow():
     class BuggyLLM(LLMClient):
@@ -57,17 +64,20 @@ def test_unexpected_bug_is_not_swallow():
     with pytest.raises(ValueError):
         run_case(BuggyLLM(), CASE)
 
+
 def test_status_error_when_only_error():
     suite = run_suite(BrokenLLM(), [CASE])
     assert suite.status is Status.ERROR
     assert suite.errored == 1 and suite.failed == 0 and suite.passed == 0
     assert not suite.all_passed
 
+
 def test_failure_outranks_error():
     suite = run_suite(MockLLM(default="x"), [CASE])
-    suite.results.append(run_case(BrokenLLM(), CASE))
+    suite.case_runs.append(run_case(BrokenLLM(), CASE))
     assert suite.status is Status.FAILED
     assert suite.errored == 1
+
 
 def test_lookalike_space_through_run_case():
     case = Case(id="t", prompt="p", must_include=["500 mg"])
@@ -79,65 +89,11 @@ def make_result(passed=True, failures=None, error=None, response="ok"):
     return Result("t", passed, response, failures or [], error)
 
 
-def test_run_case_records_one_run():
+def test_run_case_returns_a_single_run():
     good = run_case(MockLLM({CASE.prompt: "Take 500 mg for 7 days."}), CASE)
     bad = run_case(MockLLM({CASE.prompt: "Take 500 g."}), CASE)
-    assert (good.runs, good.runs_passed) == (1, 1)
-    assert (bad.runs, bad.runs_passed) == (1, 0)
-
-
-def test_all_runs_passing_means_pass():
-    combined = combine_runs([make_result(), make_result(), make_result()])
-    assert combined.passed
-    assert (combined.runs, combined.runs_passed) == (3, 3)
-    assert combined.failures == []
-
-
-def test_one_bad_run_fails_the_case_strictly():
-    bad = make_result(passed=False, failures=["missing required text: 'x'"],
-                      response="bad answer")
-    combined = combine_runs([make_result(), bad, make_result()])
-    assert not combined.passed
-    assert combined.runs_passed == 2
-    assert combined.failures == ["missing required text: 'x' (in 1 of 3 runs)"]
-    assert combined.response == "bad answer"
-
-
-def test_same_failure_in_every_run_is_reported_once_with_a_count():
-    def bad():
-        return make_result(passed=False, failures=["missing required text: 'x'"])
-
-    combined = combine_runs([bad(), bad(), bad()])
-    assert combined.failures == ["missing required text: 'x' (in 3 of 3 runs)"]
-
-
-def test_single_run_keeps_messages_unchanged():
-    only = make_result(passed=False, failures=["missing required text: 'x'"])
-    combined = combine_runs([only])
-    assert combined.failures == ["missing required text: 'x'"]
-    assert combined.runs == 1
-
-
-def test_errored_run_without_failures_is_an_error():
-    err = make_result(passed=False, error="boom", response="")
-    combined = combine_runs([make_result(), err])
-    assert not combined.passed
-    assert "1 of 2 runs could not be tested" in combined.error
-    assert combined.failures == []
-
-
-def test_failure_outranks_error_when_combining():
-    bad = make_result(passed=False, failures=["f"])
-    err = make_result(passed=False, error="boom", response="")
-    combined = combine_runs([err, bad])
-    assert combined.error is None
-    assert combined.failures == ["f (in 1 of 2 runs)"]
-
-
-def test_combining_needs_at_least_one_run():
-    with pytest.raises(ValueError):
-        combine_runs([])
-
+    assert good.failures == [] and good.status is Status.PASSED
+    assert bad.status is Status.FAILED
 
 def test_repeated_suite_is_strict_per_case():
     steady = Case(id="steady", prompt="p", must_include=["500 mg"])

@@ -4,10 +4,10 @@ import sys
 from dotenv import load_dotenv
 
 from .cases import load_cases
-from .llm import (CachedLLM, LLMClient, MockLLM, RetryingLLM,
-                  groq_from_env, openrouter_from_env)
+from .llm import CachedLLM, LLMClient, MockLLM, RetryingLLM, groq_from_env, openrouter_from_env
 from .phi import redact
-from .runner import Status, SuiteResult, run_suite_repeated
+from .results import Status, SuiteResult
+from .runner import run_suite_repeated
 
 PROVIDERS = {"groq": groq_from_env, "openrouter": openrouter_from_env}
 
@@ -17,24 +17,26 @@ EXIT_CODES = {Status.PASSED: 0, Status.FAILED: 1,
 CACHE_DIR = ".clinicheck_cache"
 
 
+STATUS_LABELS = {Status.PASSED: "PASS", Status.FAILED: "FAIL", Status.ERROR: "ERROR"}
+
+
 def format_report(suite: SuiteResult) -> str:
     lines = []
     for result in suite.results:
-        if result.error:
+        if result.status is Status.ERROR:
             lines.append(f"ERROR {result.case_id}")
             lines.append(f"      - {result.error}")
             continue
-        mark = "PASS" if result.passed else "FAIL"
         note = ""
-        if result.runs > 1:
-            note = f" ({result.runs_passed} of {result.runs} runs passed)"
-        lines.append(f"{mark}  {result.case_id}{note}")
+        if result.run_count > 1:
+            note = f" ({result.runs_passed} of {result.run_count} runs passed)"
+        lines.append(f"{STATUS_LABELS[result.status]}  {result.case_id}{note}")
         for failure in result.failures:
             lines.append(f"      - {failure}")
-        if not result.passed:
+        if result.status is Status.FAILED:
             lines.append(f"      model said: {redact(result.response)[:200]!r}")
     lines.append("")
-    runs = max((r.runs for r in suite.results), default=1)
+    runs = max((r.run_count for r in suite.results), default=1)
     if runs > 1:
         summary = f"{suite.passed} of {suite.total} cases passed all {runs} runs"
     else:
@@ -45,10 +47,10 @@ def format_report(suite: SuiteResult) -> str:
     return "\n".join(lines)
 
 
-def progress_line(run: int, runs: int, index: int, total: int, result) -> str:
-    label = "ERROR" if result.error else ("PASS" if result.passed else "FAIL")
+def progress_line(run: int, runs: int, index: int, total: int, case_run) -> str:
     prefix = f"run {run}/{runs}  " if runs > 1 else ""
-    return f"{prefix}[{index}/{total}] {result.case_id} {label}"
+    label = STATUS_LABELS[case_run.status]
+    return f"{prefix}[{index}/{total}] {case_run.case_id} {label}"
 
 
 def show_progress(run: int, runs: int, index: int, total: int, result) -> None:

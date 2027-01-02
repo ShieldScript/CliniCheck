@@ -1,4 +1,5 @@
 from clinicheck.cases import Case, load_cases
+from clinicheck.results import Status
 from clinicheck.llm import MockLLM
 from clinicheck.runner import run_suite
 
