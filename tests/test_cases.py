@@ -1,4 +1,4 @@
-from clinicheck.cases import load_cases
+from clinicheck.cases import load_cases, Case
 
 import pytest
 
@@ -15,3 +15,17 @@ def test_throw_error_if_yaml_format_is_not_a_list(tmp_path, capsys):
     with pytest.raises(ValueError):
        load_cases(yaml)
 
+
+def test_source_placeholder_is_filled_in():
+    case = Case(id="t", prompt="Summarize: {source}", source="Takes 500 mg.")
+    assert case.prompt == "Summarize: Takes 500 mg."
+
+
+def test_source_without_placeholder_leaves_prompt_alone():
+    case = Case(id="t", prompt="Summarize it.", source="Takes 500 mg.")
+    assert case.prompt == "Summarize it."
+
+
+def test_placeholder_without_source_is_an_error():
+    with pytest.raises(ValueError, match="source"):
+        Case(id="t", prompt="Summarize: {source}")

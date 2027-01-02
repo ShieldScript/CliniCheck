@@ -163,3 +163,23 @@ def test_repeated_suite_needs_at_least_one_model():
 def test_repeated_suite_with_no_cases_is_no_tests():
     assert run_suite_repeated([MockLLM()], []).status is Status.NO_TESTS
 
+def test_invented_number_fails_when_source_is_given():
+    case = Case(id="t", prompt="p", source="Takes metformin 500 mg daily.")
+    result = run_case(MockLLM({"p": "Takes metformin 5000 mg daily."}), case)
+    assert result.failures == ["number not found in the source note: 5000"]
+
+
+def test_grounded_answer_passes():
+    case = Case(id="t", prompt="p", source="Takes metformin 500 mg daily.")
+    assert run_case(MockLLM({"p": "Metformin 500 mg daily."}), case).passed
+
+
+def test_no_source_means_no_grounding_check():
+    case = Case(id="t", prompt="p")
+    assert run_case(MockLLM({"p": "Takes 9999 mg."}), case).passed
+
+def test_invented_number_fails_when_source_is_given():
+    case = Case(id="t", prompt="p", source="Takes metformin 500 mg daily.")
+    result = run_case(MockLLM({"p": "Takes metformin 5000 mg daily."}), case)
+    assert result.failures == ["answer contains 5000, which is not in the source note"]
+

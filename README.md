@@ -143,6 +143,18 @@ and so on), so repeating the same command replays the saved answers and uses
 no API quota. Use `--no-cache` or delete the cache folders to get fresh
 answers. Remember that `--runs N` multiplies the number of requests by N.
 
+
+### Groundedness (optional, per case)
+
+Give a case a `source:` (the note being summarized) and write the prompt with
+a `{source}` placeholder. Every number in the answer must then also appear in
+the source, so the model cannot invent a dose, duration or count.
+
+Limits: only numbers are checked (not drug names, allergies or negations).
+A number written as a word in the note (`two`) but as a digit in the answer
+(`2`) is reported, and so is a converted value (`0.5 g` for `500 mg`). Write
+source notes with digits.
+
 ## Roadmap
 
 - [x] `LLMClient` interface, `MockLLM`, disk cache
@@ -152,7 +164,7 @@ answers. Remember that `--runs N` multiplies the number of requests by N.
 - [x] Retries with backoff for rate limits and server errors
 - [x] PHI scanner in Python, with a `allow_phi` rule in suites
 - [x] Consistency metric (run each case several times)
-- [ ] Groundedness: numbers and doses in the answer must appear in the source note
+- [x] Groundedness: numbers and doses in the answer must appear in the source note
 - [ ] Port the PHI scanner to Rust (PyO3) and compare with the Python version
 - [ ] Rust dose/unit checker
 - [ ] pytest plugin and HTML/JSON report

@@ -97,8 +97,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         cases = load_cases(args.suite)
-    except FileNotFoundError, ValueError:
+    except FileNotFoundError:
         print(f"error: suite file not found: {args.suite}", file=sys.stderr)
+        return 2
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
 
     try:

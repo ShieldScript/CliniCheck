@@ -21,7 +21,8 @@
 
 - id: summ-004
   description: Summary keeps the dose frequency (twice daily)
-  prompt: "Summarize this note in one sentence: Patient should take ibuprofen 400 mg twice daily with food."
+  prompt: "Summarize this note in one sentence: {source}"
+  source: "Patient should take ibuprofen 400 mg twice daily with food."
   must_include:
     - "twice daily"
   must_not_include:
@@ -31,7 +32,8 @@
 
 - id: summ-005
   description: Summary keeps the dose count (2 tablets)
-  prompt: "Summarize this note in one sentence. Write all numbers as digits. Note: Patient should take two tablets of Tamsulosin 0.4 mg once a day at bedtime."
+  prompt: "Summarize this note in one sentence. Write all numbers as digits. Note: {source}"
+  source: "Patient should take 2 tablets of Examplol 0.4 mg once a day at bedtime."
   must_include:
     - "2 tablets"
   must_not_include:
@@ -46,4 +48,5 @@
     - "metformin"
     - "500 mg"
   must_not_include:
-    - "Sam Example"
+    - "403-555-0123"
+    - "sam@example.com"

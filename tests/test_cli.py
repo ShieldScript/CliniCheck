@@ -49,7 +49,7 @@ def test_exit_code_2_when_case_file_format_is_not_list(tmp_path, capsys):
     suite = tmp_path / "invalid.yaml"
     suite.write_text("id: 001\nprompt: test")
     assert main([str(suite)]) == 2
-    assert "not found" in capsys.readouterr().err
+    assert "error" in capsys.readouterr().err
 
 
 def test_missing_provider_key_exits_2(suites_dir, capsys):
@@ -111,3 +111,9 @@ def test_runs_must_be_at_least_one(tmp_path):
     with pytest.raises(SystemExit) as info:
         main([write_suite(tmp_path), "--runs", "0"])
     assert info.value.code == 2
+
+def test_bad_case_in_suite_exits_2(tmp_path, capsys):
+    path = tmp_path / "s.yaml"
+    path.write_text('- id: a\n  prompt: "Summarize: {source}"\n')
+    assert main([str(path)]) == 2
+    assert "source" in capsys.readouterr().err

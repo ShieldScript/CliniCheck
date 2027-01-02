@@ -6,7 +6,7 @@ from .cases import Case
 from .llm import LLMClient, LLMError
 from .normalize import rule_matches
 from .phi import KIND_LABELS, scan
-
+from .grounding import ungrounded_numbers
 
 class Status(Enum):
     PASSED = "passed"
@@ -47,6 +47,10 @@ def run_case(llm: LLMClient, case: Case) -> Result:
             label = KIND_LABELS[finding.kind]
             failures.append(f"found {label} at position {finding.start}")
 
+    if case.source:
+        for number in ungrounded_numbers(response, case.source):
+            failures.append(f"answer contains {number}, which is not in the source note")
+            
     return Result(case.id, not failures, response, failures,
                   runs_passed=0 if failures else 1)
 
