@@ -59,3 +59,27 @@ def test_any_of_loads_from_yaml(tmp_path):
         "    - any_of: [\"twice daily\", \"twice a day\"]\n"
     )
     assert load_cases(path)[0].must_include == [{"any_of": ["twice daily", "twice a day"]}]
+
+
+def test_any_of_option_with_number_missing_from_source_is_rejected():
+    with pytest.raises(ValueError, match="not in the source"):
+        Case(id="t", prompt="p", source="Take twice daily.",
+             must_include=[{"any_of": ["twice daily", "2 times a day"]}])
+
+
+def test_plain_rule_with_number_missing_from_source_is_rejected():
+    with pytest.raises(ValueError, match="not in the source"):
+        Case(id="t", prompt="p", source="Takes 500 mg.", must_include=["5000 mg"])
+
+
+def test_rule_numbers_found_in_source_are_accepted():
+    Case(id="t", prompt="p", source="Takes 2 tablets of 0.4 mg.",
+         must_include=["2 tablets", {"any_of": ["0.4 mg"]}])
+
+
+def test_no_source_means_no_number_restriction():
+    Case(id="t", prompt="p", must_include=["2 times a day"])
+
+
+def test_forbidden_numbers_are_not_restricted():
+    Case(id="t", prompt="p", source="Takes 2 tablets.", must_not_include=["3 tablets"])

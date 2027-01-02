@@ -219,3 +219,16 @@ def test_retry_notice_has_the_status_but_not_the_error_body(capsys):
     err = capsys.readouterr().err
     assert "429" in err
     assert "secret body text" not in err
+
+
+def test_contradictory_rule_exits_2_before_calling_any_model(tmp_path, capsys):
+    path = tmp_path / "s.yaml"
+    path.write_text(
+        '- id: a\n'
+        '  prompt: p\n'
+        '  source: "Take twice daily."\n'
+        '  must_include:\n'
+        '    - any_of: ["twice daily", "2 times a day"]\n'
+    )
+    assert main([str(path)]) == 2
+    assert "not in the source" in capsys.readouterr().err

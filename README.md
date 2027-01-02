@@ -109,7 +109,20 @@ must_include:
 ```
 
 Do not put a number in an alternative that the case's `source` does not
-contain: the groundedness check would flag it.
+contain: the groundedness check would flag it. For example,
+
+Take a source of "twice daily" and an option "2 times a day". If the model gives 
+exactly that accepted answer:
+
+- The any_of rule passes, because the option matches.
+- The groundedness check then flags 2 as a number not in the source.
+- The case fails on an answer the file says is acceptable.
+
+So, every number in a must_include rule (plain text or any option) must appear in the case's source. 
+A bad case then fails at load time with a clear message and exit code 2, before any request is made.
+The check doesn't apply to must_not_include, because a forbidden number can't contradict anything: 
+saying it is already a failure.
+
 
 ### How rules match
 
